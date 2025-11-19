@@ -1,10 +1,9 @@
 import { Tabs } from 'expo-router';
 import React from 'react';
-
 import { HapticTab } from '@/components/haptic-tab';
-import { IconSymbol } from '@/components/ui/icon-symbol';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import {MaterialIcons} from "@expo/vector-icons"
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
@@ -19,15 +18,23 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Home',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="house.fill" color={color} />,
+          title: 'Маршрути',
+          tabBarIcon: ({ color, size }) => <MaterialIcons size={size} name="route" color={color} />,
         }}
       />
+
       <Tabs.Screen
-        name="explore"
+        name="warehpuse"
         options={{
-          title: 'Explore',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="paperplane.fill" color={color} />,
+          title: 'Склад',
+          tabBarIcon: ({ color, size }) => <MaterialIcons size={size} name="inventory" color={color} />,
+        }}
+      />
+       <Tabs.Screen
+        name="profile"
+        options={{
+          title: 'Профіль',
+          tabBarIcon: ({ color, size }) => <MaterialIcons size={size} name="person" color={color} />,
         }}
       />
     </Tabs>

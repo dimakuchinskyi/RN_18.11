@@ -1,351 +1,512 @@
-import React, { useState } from "react";
-import {
-  View,
-  Text,
-  TextInput,
-  StyleSheet,
-  FlatList,
-  TouchableOpacity,
-  Modal,
-  Image,
-  Pressable,
-} from "react-native";
+import React, { useEffect, useState } from "react";
+import { View, Text,  Modal,Button, StyleSheet, FlatList, Image, TouchableOpacity, Pressable, TouchableWithoutFeedback, TextInput, ScrollView } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { SafeAreaView } from "react-native-safe-area-context";
+import AsyncStorage from "@react-native-async-storage/async-storage"
+import * as Location from "expo-location"
+import * as Haptics from "expo-haptics"
 
-interface Song {
-  id: string;
-  title: string;
-  artist: string;
-  cover: string;
-  description: string;
-}
+  const quickActions = [
+  {
+    id: 'act-1',
+    title: 'Новий маршрут',
+    subtitle: 'Заплануй 3 точки та протестуй нативну навігацію.',
+    icon: 'navigate-outline',
+    accent: '#fca311',
+  },
+  {
+    id: 'act-2',
+    title: 'Додати пакунок',
+    subtitle: 'Створи мок-замовлення та відпрацюй роботу з формами.',
+    icon: 'cube-outline',
+    accent: '#00b4d8',
+  },
+  {
+    id: 'act-3',
+    title: 'Вібрація готова',
+    subtitle: 'Підключи expo-haptics, щоб підтверджувати дії.',
+    icon: 'cellular-outline',
+    accent: '#9b5de5',
+  },
+];
 
-export default function Playlist() {
-  const [songs, setSongs] = useState<Song[]>([
-    {
-      id: "1",
-      title: "Blinding Lights",
-      artist: "The Weeknd",
-      cover: "https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=400&h=400&fit=crop",
-      description: "Синт-поп хіт з альбому After Hours (2020)",
-    },
-    {
-      id: "2",
-      title: "Shape of You",
-      artist: "Ed Sheeran",
-      cover: "https://images.unsplash.com/photo-1511379938547-c1f69419868d?w=400&h=400&fit=crop",
-      description: "Поп-хіт з альбому ÷ (2017)",
-    },
-    {
-      id: "3",
-      title: "Levitating",
-      artist: "Dua Lipa",
-      cover: "https://images.unsplash.com/photo-1514320291840-2e0a9bf2a9ae?w=400&h=400&fit=crop",
-      description: "Диско-поп з альбому Future Nostalgia (2020)",
-    },
-  ]);
+const deliveries = [
+  {
+    id: 'DEL-2104',
+    customer: 'Іванна Л.',
+    address: 'вул. Драгоманова, 21',
+    eta: '12:45',
+    status: 'У дорозі',
+    progress: 0.64,
+    note: 'Веземо набір для альтернативи + десерт.',
+    color: '#22333b',
+  },
+  {
+    id: 'DEL-2101',
+    customer: 'Андрій П.',
+    address: 'SmartHub офіс',
+    eta: '13:05',
+    status: 'Очікує на видачу',
+    progress: 0.35,
+    note: 'Замовлення чекає біля бару, потренуй push-нагадування.',
+    color: '#1a535c',
+  },
+];
+
+const timeline = [
+  {
+    id: 'time-1',
+    title: 'Перевір фургон',
+    detail: 'Скануй QR з інвентаризацією перед стартом.',
+    time: '11:45',
+    finished: true,
+  },
+  {
+    id: 'time-2',
+    title: 'Забір зерна',
+    detail: 'Змоделюй чек-ін у постачальника (локальний state).',
+    time: '12:05',
+    finished: true,
+  },
+  {
+    id: 'time-3',
+    title: 'Маршрут NextDrop',
+    detail: 'Створи геоточки та потренуй роботу з картами.',
+    time: '12:30',
+    finished: false,
+  },
+  {
+    id: 'time-4',
+    title: 'Чек-лист видачі',
+    detail: 'Заший підтвердження підпису клієнта (Gesture Handler).',
+    time: '12:55',
+    finished: false,
+  },
+];
+
+const skillDrills = [
+  {
+    id: 'drill-1',
+    title: 'Push-пінги',
+    desc: 'Створи мок-сервіс, який через setTimeout надсилає оновлення статусу.',
+    chip: 'Notifications',
+    chipColor: '#ff5c8d',
+  },
+  {
+    id: 'drill-2',
+    title: 'Геолокація',
+    desc: 'Підключи expo-location та рендери індикатор точності на карті.',
+    chip: 'Sensors',
+    chipColor: '#ff9f1c',
+  },
+  {
+    id: 'drill-3',
+    title: 'Офлайн кеш',
+    desc: 'Збережи останні доставки у AsyncStorage для швидкого старту.',
+    chip: 'Storage',
+    chipColor: '#2ec4b6',
+  },
+];
+
+const LAST_ACTION_KEY="nextdrop:last-action"
 
 
-  const [newTitle, setNewTitle] = useState("");
-  const [newArtist, setNewArtist] = useState("");
-  const [newCover, setNewCover] = useState("");
-  const [newDescription, setNewDescription] = useState("");
+  export default function HomeScreen() {
+    const [locationLabel, setLocationLabel]= useState("Шукаємо позицію...")
+    const [lastAction, setLastAction]= useState<string |null>(null)
+    useEffect(()=>{
+      let isMounted=true;
+      (async()=>{
+        try{
+          const saved= await AsyncStorage.getItem(LAST_ACTION_KEY);
+          if(saved && isMounted){
+            setLastAction(saved)
 
-  const [modalVisible, setModalVisible] = useState(false);
-  const [selectedSong, setSelectedSong] = useState<Song | null>(null);
+          }
+        }catch(error){
+          console.warn("Не вдалося зчитати оствнню дію", error)
+        }
+      })()
+      return()=>{
+        isMounted=false
+      }
+    }, [])
 
-  const addSong = () => {
-    if (newTitle.trim() === "" || newArtist.trim() === "") {
-      alert("Введіть назву та виконавця!");
-      return;
+    useEffect(()=>{
+      let isMounted= true;
+      (async()=>{
+        try{
+          setLocationLabel("Запитуємо дозвіл...");
+          const {status} = await Location.requestForegroundPermissionsAsync()
+          if(status !== "granted"){
+            if(isMounted) setLocationLabel("Доступ до гео відхилений");
+            return;
+          }
+          const fix = await  Location.getCurrentPositionAsync({});
+          if(!isMounted)return;
+          const {latitude, longitude, accuracy}=fix.coords;
+          const accuracyLabel = typeof accuracy === "number" ? accuracy.toFixed(0): "?";
+          setLocationLabel(
+            `${latitude.toFixed(3)}, ${longitude.toFixed(3)} ${accuracyLabel}m`
+          )
+        }catch(error){
+          if(isMounted) setLocationLabel("Помилка визначення");
+          console.warn("Помилка геолокації", error)
+        }
+      })();
+      return()=>{
+        isMounted=false
+      }
+
+    }, [])
+
+    const handleQuickActionPress= async(title:string)=>{
+      try{
+        await Haptics.selectionAsync();
+        await AsyncStorage.setItem(LAST_ACTION_KEY, title);
+        setLastAction(title)
+
+      }catch(error){
+        console.warn("Не вдалося зберегти дію", error)
+      }
     }
-
-    const newSong: Song = {
-      id: Date.now().toString(),
-      title: newTitle,
-      artist: newArtist,
-      cover: newCover || "https://via.placeholder.com/150",
-      description: newDescription || "Без опису",
-    };
-
-    setSongs([...songs, newSong]);
-
-    setNewTitle("");
-    setNewArtist("");
-    setNewCover("");
-    setNewDescription("");
-  };
-
-  const openModal = (song: Song) => {
-    setSelectedSong(song);
-    setModalVisible(true);
-  };
-
-  const closeModal = () => {
-    setModalVisible(false);
-    setSelectedSong(null);
-  };
-
   return (
-    <View style={styles.container}>
-      <Text style={styles.header}>🎵 My Playlist</Text>
 
+  <SafeAreaView style={styles.safe}>
+    <ScrollView contentContainerStyle={styles.scrollContainer}>
+      <View style={styles.heroCard}>
+        <View style={styles.heroTopRow}>
+          <View style={styles.heroLeft}>
+            <Text style={styles.heroLabel}>NextDrop кур'єр</Text>
+            <Text style={styles.heroTitle}>Доставка кави на практиці</Text>
+            <Text style={styles.heroSubtitle}>Використай цей укран для мок-тренувань та поступової збірки реального функціоналу додатка</Text>
+         <View style={styles.heroStatsRow}>
+          <View style={styles.statBubble}>
+            <Text style={styles.statValue}>72</Text>
+            <Text style={styles.statLabel}>Бали дня</Text>
+          </View>
+           <View style={styles.statBubble}>
+            <Text style={styles.statValue}>4.9 ★</Text>
+            <Text style={styles.statLabel}>Рейтинг маршрутів</Text>
+          </View>
+         </View>
+         </View>
+         <View style={styles.heroBage}>
+          <Ionicons name="bicycle-outline" size={30} color="#fff"/>
+          <Text style={styles.bageText}>Live</Text>
+         </View >
+        </View>
+        <View style={styles.heroFooter}>
+          <View style={styles.heroMeta}>
+            <Text style={styles.heroMetaLabel}>Геоточність</Text>
+             <Text style={styles.heroMetaValue}>{locationLabel}</Text>
+          </View>
+          <View style={styles.heroMeta}>
+            <Text style={styles.heroMetaLabel}>Остання дія</Text>
+             <Text style={styles.heroMetaValue}>{lastAction ?? "Ще не вибрано"}</Text>
+          </View>
+        </View>
+
+      </View>
       <FlatList
-        data={songs}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <Pressable
-            style={styles.songCard}
-            onPress={() => openModal(item)}
-          >
-            <Image
-              source={{ uri: item.cover }}
-              style={styles.cover}
-            />
-
-            <View style={styles.songInfo}>
-              <Text style={styles.songTitle}>{item.title}</Text>
-              <Text style={styles.songArtist}>{item.artist}</Text>
+      horizontal
+      data={quickActions}
+      keyExtractor={(item)=>item.id}
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.actionRow}
+      renderItem={({item})=>(
+        <Pressable
+          style={[styles.actionCard, {borderColor:item.accent}]}
+          onPress={()=>handleQuickActionPress(item.title)}>
+            <View style={[styles.actionIcon, {backgroundColor:item.accent}]}>
+              <Ionicons
+              name={item.icon as keyof typeof Ionicons.glyphMap}
+              size={18}
+              color="#0f172a"/>
             </View>
-          </Pressable>
-        )}
-        style={styles.list}
+            <Text style={styles.actionTitle}>{item.title}</Text>
+            <Text style={styles.actionSubtitle}>{item.subtitle}</Text>
+        </Pressable>
+      )}
       />
+      <View style={styles.section}>
+  <Text style={styles.sectionTitle}>Маршрут дня</Text>
 
-      <View style={styles.addSection}>
-        <Text style={styles.addHeader}>Додати нову пісню</Text>
-
-        <TextInput
-          style={styles.input}
-          placeholder="Назва пісні *"
-          value={newTitle}
-          onChangeText={setNewTitle}
+  {timeline.map((item) => (
+    <View key={item.id} style={styles.timelineItem}>
+      <View style={styles.timelineLeft}>
+        <View
+          style={[
+            styles.timelineDot,
+            item.finished ? styles.dotActive : styles.dotInactive
+          ]}
         />
-
-        <TextInput
-          style={styles.input}
-          placeholder="Виконавець *"
-          value={newArtist}
-          onChangeText={setNewArtist}
-        />
-
-        <TextInput
-          style={styles.input}
-          placeholder="URL обкладинки (необов'язково)"
-          value={newCover}
-          onChangeText={setNewCover}
-        />
-        <TextInput
-          style={styles.input}
-          placeholder="Опис (необов'язково)"
-          value={newDescription}
-          onChangeText={setNewDescription}
-          multiline
-        />
-
-        <TouchableOpacity style={styles.addButton} onPress={addSong}>
-          <Text style={styles.addButtonText}>Add Song</Text>
-        </TouchableOpacity>
+      </View>
+      <View style={styles.timelineContent}>
+        <Text style={styles.timelineTitle}>{item.title}</Text>
+        <Text style={styles.timelineDetail}>{item.detail}</Text>
       </View>
 
-      <Modal
-        visible={modalVisible}
-        transparent={true}
-        animationType="fade"
-        onRequestClose={closeModal}
-      >
-        <Pressable
-          style={styles.modalOverlay}
-          onPress={closeModal}
-        >
-          <Pressable
-            style={styles.modalContent}
-            onPress={(e) => e.stopPropagation()}
-          >
-            {selectedSong && (
-              <>
-                <Image
-                  source={{ uri: selectedSong.cover }}
-                  style={styles.modalCover}
-                />
-                <Text style={styles.modalTitle}>{selectedSong.title}</Text>
-                <Text style={styles.modalArtist}>{selectedSong.artist}</Text>
-                <Text style={styles.modalDescription}>
-                  {selectedSong.description}
-                </Text>
-                <TouchableOpacity 
-                  style={styles.closeButton} 
-                  onPress={closeModal}
-                >
-                  <Text style={styles.closeButtonText}>Close</Text>
-                </TouchableOpacity>
-              </>
-            )}
-          </Pressable>
-        </Pressable>
-      </Modal>
+      <Text style={styles.timelineTime}>{item.time}</Text>
     </View>
+  ))}
+</View>
+
+<View style={styles.section}>
+  <Text style={styles.sectionTitle}>Міні-тренування</Text>
+  
+  {skillDrills.map((drill) => (
+    <Pressable key={drill.id} style={styles.drillCard}>
+      <View style={styles.drillLeft}>
+        <View style={[styles.drillChip, { backgroundColor: drill.chipColor }]}>
+          <Text style={styles.drillChipText}>{drill.chip}</Text>
+        </View>
+        <Text style={styles.drillTitle}>{drill.title}</Text>
+        <Text style={styles.drillDesc}>{drill.desc}</Text>
+      </View>
+      
+      <Ionicons name="arrow-forward" size={20} color="#94a3b8" />
+    </Pressable>
+  ))}
+</View>
+    </ScrollView>
+  </SafeAreaView>
+
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#f5f5f5",
-    padding: 20,
+
+const  styles= StyleSheet.create({
+safe:{
+  flex:1,
+  backgroundColor:"#f6f8fb",
+
+},
+scrollContainer:{
+  padding:20,
+  paddingBottom: 32,
+  gap:24
+},
+heroCard:{
+  backgroundColor:"#111827",
+  borderRadius: 24,
+  padding:24,
+  gap:20
+},
+heroTopRow:{
+  flexDirection:"row",
+  justifyContent: "space-between",
+  gap:16
+},
+heroLeft:{
+  flex:1,
+  gap:10
+},
+heroLabel:{
+  color:"#93c5fd",
+  fontSize:14,
+  letterSpacing: 1,
+  textTransform:"uppercase",
+},
+heroTitle:{
+    color:"#fff",
+  fontSize:28,
+  fontWeight:"700",
+  lineHeight:32
+},
+heroSubtitle:{
+  color:"#e5e7eb",
+    fontSize:15,
+},
+heroStatsRow:{
+  flexDirection:"row",
+  gap:12
+
+},
+statBubble:{
+  backgroundColor:"rgba(255,255,255,0.08)",
+  padding:12,
+  borderRadius:16,
+  minWidth:90
+},
+statValue:{
+  color:"#fff",
+  fontSize:20,
+  fontWeight:"600"
+},
+statLabel:{
+  color:"#a5b4fc",
+   fontSize:12,
+},
+heroBage:{
+  backgroundColor:"#1f2937",
+  borderRadius:18,
+  height:72,
+  width:72,
+  alignItems:"center",
+  justifyContent: "center",
+  gap:4
+},
+bageText:{
+   color:"#fff",
+  fontWeight:"600"
+},
+heroFooter:{
+  flexDirection:"row",
+  justifyContent:"space-between",
+  gap:16
+},
+heroMeta:{
+  flex:1,
+  backgroundColor:"#1f2937",
+  borderRadius:16,
+  padding:12,
+  gap:4
+},
+heroMetaLabel:{
+  color:"#93c5fd",
+  fontSize:12,
+  letterSpacing: 1,
+  textTransform:"uppercase",
+},
+
+heroMetaValue:{
+    color:"#e0f2fe",
+    fontWeight:"600"
+},
+actionRow:{
+  gap:12,
+  paddingRight:8
+},
+actionCard:{
+  width:240,
+  padding:16,
+  borderRadius:20,
+  backgroundColor:"#fff",
+  borderWidth:2,
+  gap:8
+},
+actionIcon:{
+  width:36,
+  height:36,
+  borderRadius:12,
+  alignItems:"center",
+  justifyContent:"center"
+},
+actionTitle:{
+  fontSize:16,
+  fontWeight:"600",
+  color:"#0f172a"
+},
+actionSubtitle:{
+  fontSize:13,
+  color:"#475569"
+},
+section: {
+    marginBottom: 24,
   },
 
-  header: {
-    fontSize: 28,
-    fontWeight: "bold",
-    textAlign: "center",
-    marginTop: 40,
+  sectionTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#0f172a',
+    marginBottom: 16,
+  },
+
+  // ========== TIMELINE ==========
+  timelineItem: {
+    flexDirection: 'row',
     marginBottom: 20,
-    color: "#333",
   },
 
-  list: {
-    flex: 1,
-    marginBottom: 20,
+  timelineLeft: {
+    width: 40,
+    alignItems: 'center',
   },
 
-  songCard: {
-    flexDirection: "row",
-    backgroundColor: "#fff",
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 15,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-
-  cover: {
-    width: 60,
-    height: 60,
+  timelineDot: {
+    width: 16,
+    height: 16,
     borderRadius: 8,
-    marginRight: 15,
+    borderWidth: 3,
   },
 
-  songInfo: {
+  dotActive: {
+    backgroundColor: '#3b82f6',  // синій
+    borderColor: '#dbeafe',
+  },
+
+  dotInactive: {
+    backgroundColor: '#e2e8f0',  // сірий
+    borderColor: '#f1f5f9',
+  },
+
+  timelineContent: {
     flex: 1,
-    justifyContent: "center",
+    marginLeft: 12,
   },
 
-  songTitle: {
-    fontSize: 18,
-    fontWeight: "bold",
-    color: "#333",
+  timelineTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#0f172a',
     marginBottom: 4,
   },
 
-  songArtist: {
+  timelineDetail: {
     fontSize: 14,
-    color: "#666",
-  },
-
-  addSection: {
-    backgroundColor: "#fff",
-    padding: 15,
-    borderRadius: 12,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-
-  addHeader: {
-    fontSize: 18,
-    fontWeight: "bold",
-    marginBottom: 10,
-    color: "#333",
-  },
-
-  input: {
-    backgroundColor: "#f9f9f9",
-    borderWidth: 1,
-    borderColor: "#ddd",
-    borderRadius: 8,
-    padding: 12,
-    marginBottom: 10,
-    fontSize: 16,
-  },
-
-  addButton: {
-    backgroundColor: "#1a73e8",
-    padding: 15,
-    borderRadius: 8,
-    alignItems: "center",
-  },
-
-  addButtonText: {
-    color: "#fff",
-    fontSize: 16,
-    fontWeight: "bold",
-  },
-
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.7)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-
-  modalContent: {
-    backgroundColor: "#fff",
-    borderRadius: 20,
-    padding: 25,
-    width: "85%",
-    maxWidth: 400,
-    alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 10,
-  },
-
-  modalCover: {
-    width: 150,
-    height: 150,
-    borderRadius: 75,
-    marginBottom: 20,
-  },
-
-  modalTitle: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#333",
-    marginBottom: 8,
-    textAlign: "center",
-  },
-
-  modalArtist: {
-    fontSize: 18,
-    color: "#666",
-    marginBottom: 15,
-  },
-
-  modalDescription: {
-    fontSize: 14,
-    color: "#888",
-    textAlign: "center",
-    marginBottom: 20,
+    color: '#64748b',
     lineHeight: 20,
   },
 
-  closeButton: {
-    backgroundColor: "#1a73e8",
-    paddingVertical: 12,
-    paddingHorizontal: 30,
-    borderRadius: 25,
+  timelineTime: {
+    fontSize: 14,
+    color: '#94a3b8',
+    fontWeight: '500',
   },
 
-  closeButtonText: {
-    color: "#fff",
-    fontSize: 16,
-    fontWeight: "bold",
+  drillCard: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
   },
-});
+
+  drillLeft: {
+    flex: 1,
+    gap: 8,
+  },
+
+  drillChip: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+
+  drillChipText: {
+    color: '#000000',
+    fontSize: 11,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+
+  drillTitle: {
+    fontSize: 17,
+    fontWeight: '600',
+    color: '#0f172a',
+  },
+
+  drillDesc: {
+    fontSize: 14,
+    color: '#64748b',
+    lineHeight: 20,
+  },
+
+
+})
